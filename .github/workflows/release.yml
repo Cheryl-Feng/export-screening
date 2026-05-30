@@ -1,0 +1,113 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get version from tag
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      # ============================================================
+      # 方案 A: Node.js 版 (bundled with Node.js Windows binary)
+      # ============================================================
+      - name: Download Node.js Windows binary (方案A)
+        run: |
+          NODE_VERSION="20.19.0"
+          curl -sL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-win-x64.zip" -o node-win.zip
+          unzip -q node-win.zip
+          mkdir -p dist-a/export-screening
+          cp export_screening.html server.js package.json package-lock.json xlsx.full.min.js \
+             "出口管制筛查模板.csv" "启动筛查工具.bat" README.md LICENSE dist-a/export-screening/
+          cp "node-v${NODE_VERSION}-win-x64/node.exe" dist-a/export-screening/
+          # Create a simple install script that runs npm install
+          echo '@echo off' > dist-a/export-screening/安装依赖.bat
+          echo 'echo Installing dependencies...' >> dist-a/export-screening/安装依赖.bat
+          echo '.\node.exe npm install' >> dist-a/export-screening/安装依赖.bat
+          echo 'echo Done! Run 启动筛查工具.bat to start.' >> dist-a/export-screening/安装依赖.bat
+          echo 'pause' >> dist-a/export-screening/安装依赖.bat
+
+      - name: Create 方案A zip
+        run: |
+          cd dist-a
+          zip -r ../export-screening-node-v${{ steps.version.outputs.VERSION }}.zip export-screening/
+
+      # ============================================================
+      # 方案 B: PowerShell 版 (no Node.js required)
+      # ============================================================
+      - name: Assemble 方案B package
+        run: |
+          mkdir -p dist-b/export-screening
+          cp export_screening.html server.ps1 xlsx.full.min.js \
+             "出口管制筛查模板.csv" "启动筛查工具-ps.bat" README.md LICENSE dist-b/export-screening/
+
+      - name: Create 方案B zip
+        run: |
+          cd dist-b
+          zip -r ../export-screening-ps-v${{ steps.version.outputs.VERSION }}.zip export-screening/
+
+      # ============================================================
+      # Source code archive (for manual setup)
+      # ============================================================
+      - name: Create source code archive
+        run: |
+          zip -r export-screening-source-v${{ steps.version.outputs.VERSION }}.zip \
+            export_screening.html server.js server.ps1 package.json package-lock.json \
+            xlsx.full.min.js "出口管制筛查模板.csv" \
+            "启动筛查工具.bat" "启动筛查工具-ps.bat" \
+            README.md LICENSE CHANGELOG.md .gitignore \
+            -x "node_modules/*"
+
+      # ============================================================
+      # Create GitHub Release
+      # ============================================================
+      - name: Generate release notes
+        run: |
+          cat > release-notes.md << 'EOF'
+          ## 下载 / Download
+
+          | 方案 | 说明 | 文件 |
+          |------|------|------|
+          | **A: Node.js版** | 自带 Node.js 运行时，解压后运行 `安装依赖.bat` 即可使用 | `export-screening-node-v${{ steps.version.outputs.VERSION }}.zip` |
+          | **B: PowerShell版** | 无需 Node.js，Windows 原生 PowerShell 运行 | `export-screening-ps-v${{ steps.version.outputs.VERSION }}.zip` |
+          | **Source** | 源代码，需自行安装 Node.js (`npm install`) | `export-screening-source-v${{ steps.version.outputs.VERSION }}.zip` |
+
+          ### 安装步骤 / Setup
+
+          **方案A**：
+          1. 解压 `export-screening-node-v${{ steps.version.outputs.VERSION }}.zip`
+          2. 双击 `安装依赖.bat`
+          3. 双击 `启动筛查工具.bat`
+
+          **方案B**：
+          1. 解压 `export-screening-ps-v${{ steps.version.outputs.VERSION }}.zip`
+          2. 双击 `启动筛查工具-ps.bat`
+
+          **Source**：
+          ```bash
+          npm install
+          node server.js
+          ```
+          EOF
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "v${{ steps.version.outputs.VERSION }}"
+          body_path: release-notes.md
+          files: |
+            export-screening-node-v${{ steps.version.outputs.VERSION }}.zip
+            export-screening-ps-v${{ steps.version.outputs.VERSION }}.zip
+            export-screening-source-v${{ steps.version.outputs.VERSION }}.zip
+          draft: false
+          prerelease: false

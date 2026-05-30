@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Bundled runtime binaries (not for source control)
+node.exe
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Uploaded / generated files that may contain sensitive data
+# Users should clear these before committing
+筛查结果_*.xlsx
+筛查日志_*.txt
+出口管制筛查结果_*.xlsx
+出口管制筛查模板_*.xlsx
